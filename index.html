@@ -1,0 +1,1183 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AutoMatch - Login & Gestão de Oficinas</title>
+    <!-- Tailwind CSS para design premium -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons para ícones vetoriais -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        .glass-card {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(226, 232, 240, 0.8);
+        }
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 6px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background-color: rgba(156, 163, 175, 0.3);
+            border-radius: 20px;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans min-h-screen flex flex-col transition-colors duration-300">
+
+    <!-- Caixa de Notificação Customizada (Evita o uso de alert do navegador) -->
+    <div id="notification-toast" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
+        <div class="bg-slate-900 text-white px-5 py-3.5 rounded-xl shadow-2xl border border-slate-700 flex items-center gap-3">
+            <div id="toast-icon" class="text-blue-500">
+                <i data-lucide="info" class="w-5 h-5"></i>
+            </div>
+            <p id="toast-message" class="text-sm font-semibold">Aviso importante aqui.</p>
+        </div>
+    </div>
+
+    <!-- Cabeçalho -->
+    <header class="bg-slate-900 text-white sticky top-0 z-50 shadow-md">
+        <div class="max-w-7xl mx-auto px-4 py-4 flex flex-col sm:flex-row justify-between items-center gap-4">
+            <div class="flex items-center gap-3">
+                <div class="bg-blue-600 p-2 rounded-lg text-white animate-pulse">
+                    <i data-lucide="cpu" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <span class="text-xl font-bold tracking-wider text-blue-400">AutoMatch</span>
+                    <span class="text-[10px] block text-slate-400 tracking-widest uppercase font-mono">Enterprise Portal</span>
+                </div>
+            </div>
+            <div class="flex items-center gap-4 flex-wrap justify-center">
+                <!-- Estado da Base de Dados -->
+                <div id="db-status">
+                    <span class="inline-flex items-center gap-1.5 py-1 px-2.5 rounded-full text-xs font-medium bg-amber-500/10 text-amber-400 border border-amber-500/20">
+                        <span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-ping"></span>
+                        A estabelecer ligação...
+                    </span>
+                </div>
+                
+                <!-- Informações do Utilizador Autenticado -->
+                <div id="user-info-bar" class="hidden flex items-center gap-3 bg-slate-800/80 px-3 py-1.5 rounded-xl border border-slate-700">
+                    <div class="text-left">
+                        <span class="text-xs text-slate-300 block font-semibold leading-none" id="header-user-name">Carregando...</span>
+                        <span class="text-[9px] uppercase font-bold tracking-wider text-blue-400" id="header-user-role">Cliente</span>
+                    </div>
+                    <button id="btn-logout" class="text-slate-400 hover:text-rose-400 transition-colors p-1" title="Sair da Conta">
+                        <i data-lucide="log-out" class="w-4.5 h-4.5"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main class="flex-grow">
+        <!-- ECRÃ DE LOGIN / REGISTO (Visível quando o utilizador não está autenticado) -->
+        <section id="auth-section" class="max-w-md mx-auto my-12 px-4">
+            <div class="glass-card rounded-2xl shadow-2xl overflow-hidden border border-slate-200">
+                <!-- Abas para alternar entre Entrar / Criar Conta -->
+                <div class="flex border-b border-slate-100 bg-slate-50">
+                    <button id="tab-login" class="flex-1 py-4 text-center font-bold text-sm border-b-2 border-blue-600 text-blue-600 transition-all">
+                        Entrar na Conta
+                    </button>
+                    <button id="tab-register" class="flex-1 py-4 text-center font-semibold text-sm border-b-2 border-transparent text-slate-500 hover:text-slate-800 transition-all">
+                        Criar Nova Conta
+                    </button>
+                </div>
+
+                <div class="p-6 md:p-8 space-y-6">
+                    <div class="text-center space-y-1">
+                        <h2 id="auth-title" class="text-2xl font-extrabold text-slate-950">Bem-vindo de Volta</h2>
+                        <p id="auth-subtitle" class="text-slate-400 text-xs">Insira as suas credenciais para aceder ao AutoMatch.</p>
+                    </div>
+
+                    <!-- Formulário Único Dinâmico -->
+                    <form id="auth-form" class="space-y-4">
+                        <!-- Campo Nome (Visível apenas no Registo) -->
+                        <div id="field-nome" class="hidden">
+                            <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1">Nome Completo</label>
+                            <div class="relative">
+                                <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-400">
+                                    <i data-lucide="user" class="w-4 h-4"></i>
+                                </span>
+                                <input id="auth-nome" type="text" placeholder="Ex: João Silva" 
+                                    class="w-full pl-10 pr-3 py-2.5 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all">
+                            </div>
+                        </div>
+
+                        <!-- Email -->
+                        <div>
+                            <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1">Endereço de Email</label>
+                            <div class="relative">
+                                <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-400">
+                                    <i data-lucide="mail" class="w-4 h-4"></i>
+                                </span>
+                                <input id="auth-email" type="email" placeholder="nome@provedor.com" required
+                                    class="w-full pl-10 pr-3 py-2.5 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all">
+                            </div>
+                        </div>
+
+                        <!-- Senha -->
+                        <div>
+                            <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1">Palavra-passe</label>
+                            <div class="relative">
+                                <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-400">
+                                    <i data-lucide="lock" class="w-4 h-4"></i>
+                                </span>
+                                <input id="auth-password" type="password" placeholder="••••••••" required minlength="6"
+                                    class="w-full pl-10 pr-3 py-2.5 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all">
+                            </div>
+                        </div>
+
+                        <!-- Seletor de Perfil (Visível apenas no Registo) -->
+                        <div id="field-perfil" class="hidden space-y-2">
+                            <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1">Tipo de Perfil</label>
+                            <div class="grid grid-cols-2 gap-4">
+                                <label class="border border-slate-200 rounded-lg p-3 flex items-center gap-2 cursor-pointer hover:bg-slate-50">
+                                    <input type="radio" name="user-role" value="cliente" checked class="text-blue-600 focus:ring-blue-500">
+                                    <div class="text-left">
+                                        <span class="block text-xs font-bold text-slate-800">Cliente</span>
+                                        <span class="block text-[10px] text-slate-400">Comprar peças</span>
+                                    </div>
+                                </label>
+                                <label class="border border-slate-200 rounded-lg p-3 flex items-center gap-2 cursor-pointer hover:bg-slate-50">
+                                    <input type="radio" name="user-role" value="funcionario" class="text-blue-600 focus:ring-blue-500">
+                                    <div class="text-left">
+                                        <span class="block text-xs font-bold text-slate-800">Funcionário</span>
+                                        <span class="block text-[10px] text-slate-400">Gerir pedidos</span>
+                                    </div>
+                                </label>
+                            </div>
+                        </div>
+
+                        <!-- Código de Autorização do Funcionário -->
+                        <div id="field-codigo-funcionario" class="hidden">
+                            <label class="block text-xs font-bold text-rose-600 uppercase tracking-wider mb-1">Código de Acesso do Funcionário</label>
+                            <div class="relative">
+                                <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-rose-400">
+                                    <i data-lucide="shield-alert" class="w-4 h-4"></i>
+                                </span>
+                                <input id="auth-codigo" type="password" placeholder="Dica para teste: AUTO2026"
+                                    class="w-full pl-10 pr-3 py-2.5 bg-rose-50/50 border border-rose-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-rose-500 focus:bg-white transition-all">
+                            </div>
+                        </div>
+
+                        <!-- Botão de Submissão -->
+                        <button type="submit" id="btn-auth-submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-6 rounded-lg shadow-md transition-all flex items-center justify-center gap-2">
+                            <i data-lucide="log-in" class="w-5 h-5"></i>
+                            <span id="auth-btn-text">Entrar</span>
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </section>
+
+        <!-- DASHBOARD DO CLIENTE (Visível para utilizadores logados com role = cliente) -->
+        <section id="cliente-section" class="hidden py-8 px-4 max-w-7xl mx-auto space-y-8">
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                <!-- Simulador de Peças -->
+                <div class="lg:col-span-2 glass-card rounded-2xl shadow-xl p-6 md:p-8 space-y-6">
+                    <div class="flex items-center gap-3 border-b border-slate-100 pb-4">
+                        <div class="bg-blue-100 text-blue-600 p-2.5 rounded-lg">
+                            <i data-lucide="car" class="w-6 h-6"></i>
+                        </div>
+                        <div>
+                            <h2 class="text-2xl font-bold text-slate-800">Simulador de Componentes AI</h2>
+                            <p class="text-xs text-slate-500">Desenhe o projeto para o seu carro e salve na sua conta.</p>
+                        </div>
+                    </div>
+
+                    <form id="simuladorForm" class="space-y-6">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-sm font-semibold text-slate-700 mb-1">Marca</label>
+                                <input id="marca" type="text" placeholder="Ex: Chevrolet, BMW, Toyota" required
+                                    class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-semibold text-slate-700 mb-1">Modelo</label>
+                                <input id="modelo" type="text" placeholder="Ex: Onix, 320i, Corolla" required
+                                    class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-semibold text-slate-700 mb-1">Ano de Fabrico</label>
+                                <input id="ano" type="number" placeholder="Ex: 2024" min="1950" max="2027" required
+                                    class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-semibold text-slate-700 mb-1">Objetivo do Projeto</label>
+                                <select id="objetivo" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all appearance-none cursor-pointer">
+                                    <option value="Economia">Economia & Consumo Eficiente</option>
+                                    <option value="Potência">Potência & Resposta de Motor</option>
+                                    <option value="Durabilidade">Durabilidade & Conforto diário</option>
+                                    <option value="Off-Road">Aventura Off-Road & Tração</option>
+                                    <option value="Competição">Track Day & Alta Competição</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-6 rounded-lg shadow-md transition-all flex items-center justify-center gap-2">
+                            <i data-lucide="sparkles" class="w-5 h-5"></i>
+                            Gerar Nova Simulação e Sincronizar
+                        </button>
+                    </form>
+
+                    <!-- Estado de Carregamento -->
+                    <div id="sim-loading" class="hidden p-8 border border-dashed border-slate-200 rounded-xl text-center space-y-3">
+                        <div class="w-10 h-10 border-4 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto"></div>
+                        <p class="text-sm font-semibold text-slate-600" id="sim-loading-text">Processando dados na nuvem...</p>
+                    </div>
+
+                    <!-- Exibição de Resultados da Simulação Recente -->
+                    <div id="sim-resultado" class="hidden space-y-6 bg-slate-50 p-6 rounded-xl border border-slate-200">
+                        <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-2 border-b border-slate-200 pb-4">
+                            <div>
+                                <span class="bg-blue-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider">Projeto Gerado</span>
+                                <h3 id="res-veiculo" class="text-xl font-bold mt-1 text-slate-900">Chevrolet Onix</h3>
+                                <p class="text-xs text-slate-500">Objetivo de Performance: <strong id="res-objetivo" class="text-blue-600">Potência</strong></p>
+                            </div>
+                            <span class="text-xs font-mono font-bold text-slate-500" id="res-report-id">#AM-XXXXX</span>
+                        </div>
+
+                        <div id="res-pecas-list" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <!-- Preenchido via Javascript -->
+                        </div>
+
+                        <div class="bg-emerald-50 border border-emerald-200 p-4 rounded-xl flex flex-col md:flex-row justify-between items-center gap-4">
+                            <div class="text-center md:text-left">
+                                <h5 class="text-emerald-800 font-bold text-sm">Gostaria de Orçamentar com um Consultor Oficial?</h5>
+                                <p class="text-[11px] text-slate-600">A nossa equipa receberá este projeto diretamente na consola.</p>
+                            </div>
+                            <a id="res-whatsapp-btn" href="#" target="_blank" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-4 py-2.5 rounded-lg flex items-center gap-1.5 transition-all shadow-sm">
+                                <i data-lucide="message-square" class="w-4 h-4"></i>
+                                Solicitar via WhatsApp
+                            </a>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Painel Lateral: Meus Pedidos Recentes -->
+                <div class="space-y-6">
+                    <div class="glass-card rounded-2xl shadow-xl p-6">
+                        <div class="flex items-center gap-2 pb-3 border-b border-slate-100 mb-4">
+                            <div class="bg-blue-50 text-blue-600 p-2 rounded-lg">
+                                <i data-lucide="clipboard-list" class="w-5 h-5"></i>
+                            </div>
+                            <div>
+                                <h3 class="font-bold text-slate-800">Os Meus Pedidos</h3>
+                                <p class="text-[10px] text-slate-400 uppercase font-bold tracking-wider">Monitorização em Direto</p>
+                            </div>
+                        </div>
+
+                        <div id="meus-pedidos-lista" class="space-y-3 max-h-[420px] overflow-y-auto custom-scrollbar pr-1">
+                            <!-- Preenchido via snapshot do utilizador -->
+                            <div class="text-center py-8 text-slate-400 text-sm">
+                                <i data-lucide="loader-2" class="w-6 h-6 animate-spin mx-auto mb-2 text-slate-300"></i>
+                                Sincronizando com a sua pasta privada...
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- DASHBOARD DO FUNCIONÁRIO (Visível para utilizadores logados com role = funcionario) -->
+        <section id="funcionario-section" class="hidden py-8 px-4 max-w-7xl mx-auto space-y-8">
+            <div class="bg-slate-900 text-white rounded-2xl p-6 shadow-xl flex flex-col md:flex-row justify-between items-center gap-4">
+                <div class="space-y-1 text-center md:text-left">
+                    <h2 class="text-2xl font-black text-white flex items-center justify-center md:justify-start gap-2">
+                        <i data-lucide="shield" class="text-blue-400"></i>
+                        Consola de Administração da Oficina
+                    </h2>
+                    <p class="text-slate-400 text-xs">Visualize todos os pedidos de orçamento gerados na plataforma e atribua estados ou preços.</p>
+                </div>
+                <div class="bg-blue-600/20 text-blue-400 px-4 py-2 rounded-xl border border-blue-500/20 text-center font-mono text-xs">
+                    Perfil: Gestor Autorizado
+                </div>
+            </div>
+
+            <!-- Listagem Geral de Pedidos de Clientes -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                <!-- Lista de Pedidos (Esquerda) -->
+                <div class="lg:col-span-2 glass-card rounded-2xl shadow-xl p-6 space-y-4">
+                    <div class="flex justify-between items-center border-b border-slate-100 pb-4">
+                        <h3 class="font-bold text-slate-800 text-lg flex items-center gap-2">
+                            <i data-lucide="list-collapse" class="text-slate-500 w-5 h-5"></i>
+                            Lista Geral de Projetos na Nuvem
+                        </h3>
+                        <span class="bg-slate-100 text-slate-600 px-3 py-1 rounded-full text-xs font-mono font-bold" id="total-pedidos-count">0 Pedidos</span>
+                    </div>
+
+                    <div id="lista-geral-pedidos" class="space-y-4 max-h-[600px] overflow-y-auto custom-scrollbar pr-1">
+                        <!-- Renderizado via snapshot global em tempo real -->
+                        <div class="text-center py-12 text-slate-400">
+                            <i data-lucide="loader-2" class="w-8 h-8 animate-spin mx-auto mb-2 text-blue-500"></i>
+                            A carregar base de dados de projetos de clientes...
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Painel de Detalhes e Ações (Direita) -->
+                <div class="space-y-6">
+                    <div class="glass-card rounded-2xl shadow-xl p-6 space-y-6 sticky top-24" id="painel-edicao-pedido">
+                        <div class="text-center py-12 text-slate-400" id="edicao-placeholder">
+                            <i data-lucide="mouse-pointer-click" class="w-10 h-10 mx-auto text-slate-300 mb-2"></i>
+                            <h4 class="font-semibold text-slate-700">Nenhum Projeto Selecionado</h4>
+                            <p class="text-xs text-slate-400 max-w-xs mx-auto mt-1">Selecione um projeto da lista geral para atualizar o estado do orçamento e enviar anotações para o cliente.</p>
+                        </div>
+
+                        <!-- Formulário de Gestão de Pedido -->
+                        <div id="edicao-conteudo" class="hidden space-y-6">
+                            <div class="border-b border-slate-100 pb-4">
+                                <span class="bg-blue-100 text-blue-700 text-[10px] font-bold px-2 py-0.5 rounded uppercase" id="edit-report-id">#AM-XXXXX</span>
+                                <h4 class="font-extrabold text-slate-800 text-xl mt-2" id="edit-veiculo">Chevrolet Onix</h4>
+                                <p class="text-xs text-slate-500">Cliente: <span id="edit-cliente-uid" class="font-semibold select-all">Carregando...</span></p>
+                            </div>
+
+                            <form id="form-gestao-pedido" class="space-y-4">
+                                <div>
+                                    <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1">Estado do Pedido</label>
+                                    <select id="edit-status" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                                        <option value="Pendente">🟡 Pendente (Aguardando análise)</option>
+                                        <option value="Em Processamento">🔵 Em Análise Técnica</option>
+                                        <option value="Orçamento Enviado">🟢 Orçamento Enviado</option>
+                                        <option value="Finalizado">✔️ Concluído / Pago</option>
+                                    </select>
+                                </div>
+
+                                <div>
+                                    <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1">Orçamento Total Estimado (€)</label>
+                                    <input id="edit-preco" type="number" step="0.01" placeholder="Ex: 450.00" 
+                                        class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                                </div>
+
+                                <div>
+                                    <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1">Notas Internas ou de Mecânico</label>
+                                    <textarea id="edit-notas" rows="3" placeholder="Insira recomendações adicionais ou detalhes de stock..."
+                                        class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none text-xs"></textarea>
+                                </div>
+
+                                <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 rounded-lg shadow-md transition-all flex items-center justify-center gap-2">
+                                    <i data-lucide="save" class="w-4 h-4"></i>
+                                    Gravar Atualizações
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Rodapé -->
+    <footer class="bg-slate-950 text-slate-400 py-8 px-4 border-t border-slate-900 mt-12">
+        <div class="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-center gap-4 text-sm">
+            <div class="flex items-center gap-2">
+                <span class="text-white font-bold tracking-wider">AutoMatch</span>
+                <span>© 2026</span>
+            </div>
+            <div class="flex items-center gap-2 text-slate-300">
+                <i data-lucide="message-square" class="w-4 h-4 text-emerald-500"></i>
+                <span>Contacto WhatsApp Oficial: <strong class="text-white">+55 (31) 98977-3046</strong></span>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Firebase SDK v11 -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInWithCustomToken, signInAnonymously, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, getDoc, collection, addDoc, onSnapshot, deleteDoc, updateDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Configurações do Firebase com proteção integrada
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : {
+            apiKey: "demo-key-placeholder",
+            authDomain: "demo-auth-placeholder",
+            projectId: "demo-project-placeholder",
+            storageBucket: "demo-storage-placeholder",
+            messagingSenderId: "demo-sender-placeholder",
+            appId: "demo-app-placeholder"
+        };
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'automatch-database-app';
+
+        // Inicializar Firebase
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        // State Global de Utilizador e Proteção Híbrida
+        let currentProfile = null; // Guardará { nome, role, uid }
+        let isRegistering = false; // Alternador de aba para auth
+        let unsubscribeUserPrivate = null;
+        let unsubscribeGlobalStaff = null;
+        let selectedSimulationId = null; // ID da simulação selecionada para o funcionário editar
+        
+        // Ativar modo híbrido local se o Firebase Auth reportar restrição ou falha
+        let authFallbackMode = false;
+        const localDB = {
+            users: JSON.parse(localStorage.getItem('automatch_local_users') || '{}'),
+            simulations: JSON.parse(localStorage.getItem('automatch_local_simulations') || '[]')
+        };
+
+        // Guardar alterações no LocalStorage para persistência mesmo no Fallback
+        function guardarLocalDB() {
+            localStorage.setItem('automatch_local_users', JSON.stringify(localDB.users));
+            localStorage.setItem('automatch_local_simulations', JSON.stringify(localDB.simulations));
+        }
+
+        // Base de Peças recomendadas
+        const pecasPorObjetivo = {
+            "Economia": [
+                { nome: "Velas de Ignição Iridium High-Efficiency", desc: "Melhora a combustão e otimiza o consumo de combustível." },
+                { nome: "Filtro de Ar de Alto Fluxo de Papel Filtrante Especial", desc: "Fluxo de ar limpo e constante, mantendo a admissão equilibrada." },
+                { nome: "Pneus de Baixa Resistência ao Rolamento", desc: "Menor fricção com o asfalto, resultando em poupança direta de combustível." },
+                { nome: "Óleo Sintético Premium Low-Friction", desc: "Reduz o atrito das partes internas do motor para maior economia." }
+            ],
+            "Potência": [
+                { nome: "Filtro de Ar Desportivo Lavável (Performance Cold Air)", desc: "Admissão de ar maximizada para gerar mais potência no arranque." },
+                { nome: "Kit de Bobinas de Ignição de Alta Voltagem", desc: "Fagulha mais forte que garante uma queima completa e mais binário." },
+                { nome: "Pastilhas e Discos de Travão Perfurados de Alta Performance", desc: "Travagem eficaz para corresponder ao ganho de velocidade." },
+                { nome: "Sistema de Escape Desportivo / Abafador de Alto Fluxo", desc: "Facilita a saída dos gases do motor, melhorando a resposta." }
+            ],
+            "Durabilidade": [
+                { nome: "Amortecedores Reforçados Premium OE", desc: "Excelente conforto, desenhados para durar o dobro das peças padrão." },
+                { nome: "Velas Duplo Iridium de Longa Duração", desc: "Desempenho estável sem necessidade de substituição até 100.000 km." },
+                { nome: "Kit de Pastilhas de Travão de Cerâmica", desc: "Menor desgaste, sem ruído e com baixíssima libertação de poeira." },
+                { nome: "Filtro de Óleo com Elemento de Filtragem Sintético", desc: "Retém as micropartículas que desgastam o motor ao longo do tempo." }
+            ],
+            "Off-Road": [
+                { nome: "Kit de Suspensão Elevada (Lift Kit)", desc: "Aumenta a distância ao solo para ultrapassar obstáculos com segurança." },
+                { nome: "Pneus All-Terrain (A/T) com Flancos Reforçados", desc: "Máxima tração em lama, terra batida e proteção contra furos." },
+                { nome: "Amortecedores com Reservatório Externo de Gás", desc: "Absorção superior para terrenos acidentados sem perder estabilidade." },
+                { nome: "Protetores de Cárter e Transmissão em Aço Carbono", desc: "Proteção total por baixo do veículo contra pedras e detritos." }
+            ],
+            "Competição": [
+                { nome: "Kit de Coilovers Desportivos Ajustáveis", desc: "Controle absoluto de altura e rigidez para curvas perfeitas em circuito." },
+                { nome: "Pastilhas de Travão de Competição de Alto Coeficiente Térmico", desc: "Segurança de travagem extrema mesmo em temperaturas críticas." },
+                { nome: "Kit de Admissão Direta em Fibra de Carbono", desc: "Ar ultra-frio injetado diretamente para o máximo rendimento." },
+                { nome: "Velas de Ignição de Competição com Grau Térmico Corrigido", desc: "Previne a pré-detonação sob condições extremas de pista." }
+            ]
+        };
+
+        // Função Toast de Notificação
+        function mostrarNotificacao(mensagem, tipo = 'sucesso') {
+            const toast = document.getElementById('notification-toast');
+            const messageEl = document.getElementById('toast-message');
+            const iconEl = document.getElementById('toast-icon');
+
+            messageEl.innerText = mensagem;
+            iconEl.innerHTML = tipo === 'erro' ? 
+                '<i data-lucide="alert-triangle" class="w-5 h-5 text-rose-500"></i>' : 
+                '<i data-lucide="check-circle" class="w-5 h-5 text-emerald-500"></i>';
+
+            lucide.createIcons();
+
+            toast.classList.remove('translate-y-20', 'opacity-0', 'pointer-events-none');
+            setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0', 'pointer-events-none');
+            }, 3500);
+        }
+
+        // ALTERNADOR DE ABAS: Login / Registo
+        const tabLogin = document.getElementById('tab-login');
+        const tabRegister = document.getElementById('tab-register');
+        const fieldNome = document.getElementById('field-nome');
+        const fieldPerfil = document.getElementById('field-perfil');
+        const fieldCodigoFuncionario = document.getElementById('field-codigo-funcionario');
+        const authTitle = document.getElementById('auth-title');
+        const authSubtitle = document.getElementById('auth-subtitle');
+        const authBtnText = document.getElementById('auth-btn-text');
+
+        tabLogin.addEventListener('click', () => {
+            isRegistering = false;
+            tabLogin.className = "flex-1 py-4 text-center font-bold text-sm border-b-2 border-blue-600 text-blue-600 transition-all";
+            tabRegister.className = "flex-1 py-4 text-center font-semibold text-sm border-b-2 border-transparent text-slate-500 hover:text-slate-800 transition-all";
+            fieldNome.classList.add('hidden');
+            fieldPerfil.classList.add('hidden');
+            fieldCodigoFuncionario.classList.add('hidden');
+            authTitle.innerText = "Bem-vindo de Volta";
+            authSubtitle.innerText = "Insira as suas credenciais para aceder ao AutoMatch.";
+            authBtnText.innerText = "Entrar";
+        });
+
+        tabRegister.addEventListener('click', () => {
+            isRegistering = true;
+            tabRegister.className = "flex-1 py-4 text-center font-bold text-sm border-b-2 border-blue-600 text-blue-600 transition-all";
+            tabLogin.className = "flex-1 py-4 text-center font-semibold text-sm border-b-2 border-transparent text-slate-500 hover:text-slate-800 transition-all";
+            fieldNome.classList.remove('hidden');
+            fieldPerfil.classList.remove('hidden');
+            atualizarVisibilidadeCodigoFuncionario();
+            authTitle.innerText = "Crie a sua Conta";
+            authSubtitle.innerText = "Escolha o seu perfil e comece a gerir orçamentos na nuvem.";
+            authBtnText.innerText = "Registar Conta";
+        });
+
+        function atualizarVisibilidadeCodigoFuncionario() {
+            const selectedRole = document.querySelector('input[name="user-role"]:checked').value;
+            if (isRegistering && selectedRole === 'funcionario') {
+                fieldCodigoFuncionario.classList.remove('hidden');
+                document.getElementById('auth-codigo').setAttribute('required', 'required');
+            } else {
+                fieldCodigoFuncionario.classList.add('hidden');
+                document.getElementById('auth-codigo').removeAttribute('required');
+            }
+        }
+
+        document.querySelectorAll('input[name="user-role"]').forEach(radio => {
+            radio.addEventListener('change', atualizarVisibilidadeCodigoFuncionario);
+        });
+
+        // AUTENTICAÇÃO E REGISTO DE UTILIZADORES COM TRATAMENTO DE ERRO INTEGRADO
+        document.getElementById('auth-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const email = document.getElementById('auth-email').value.trim();
+            const password = document.getElementById('auth-password').value;
+            const nome = document.getElementById('auth-nome').value.trim();
+            const role = isRegistering ? document.querySelector('input[name="user-role"]:checked').value : 'cliente';
+            const codigo = document.getElementById('auth-codigo').value.trim();
+
+            if (isRegistering) {
+                if (role === 'funcionario' && codigo !== 'AUTO2026') {
+                    mostrarNotificacao("Código de funcionário incorreto. Use: AUTO2026 para teste.", "erro");
+                    return;
+                }
+
+                // Tentar Registo Oficial no Firebase
+                try {
+                    if (authFallbackMode) throw new Error("FallbackModeActive");
+
+                    const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+                    const user = userCredential.user;
+
+                    const profileRef = doc(db, 'artifacts', appId, 'users', user.uid, 'profile', 'data');
+                    await setDoc(profileRef, {
+                        nome: nome || "Utilizador Sem Nome",
+                        email: email,
+                        role: role,
+                        uid: user.uid,
+                        dataCriacao: Date.now()
+                    });
+
+                    mostrarNotificacao("Conta criada com sucesso na nuvem!");
+                } catch (error) {
+                    console.warn("Registo via Firebase falhou ou indisponível. A ativar Fallback Local Inteligente...", error);
+                    
+                    if (error.code === 'auth/operation-not-allowed' || error.message === "FallbackModeActive" || !authFallbackMode) {
+                        authFallbackMode = true;
+                        
+                        if (localDB.users[email]) {
+                            mostrarNotificacao("Este endereço de email já está registado localmente.", "erro");
+                            return;
+                        }
+
+                        const localUid = 'local_' + Math.random().toString(36).substr(2, 9);
+                        const localUser = {
+                            nome: nome || "Utilizador Local",
+                            email: email,
+                            password: password,
+                            role: role,
+                            uid: localUid,
+                            dataCriacao: Date.now()
+                        };
+
+                        localDB.users[email] = localUser;
+                        guardarLocalDB();
+                        
+                        currentProfile = localUser;
+                        entrarSessaoSimulada();
+                    } else {
+                        mostrarNotificacao("Erro ao registar conta: " + obterMensagemErro(error.code), "erro");
+                    }
+                }
+            } else {
+                // Tentar Login Oficial no Firebase
+                try {
+                    if (authFallbackMode) throw new Error("FallbackModeActive");
+                    await signInWithEmailAndPassword(auth, email, password);
+                    mostrarNotificacao("Sessão iniciada na nuvem!");
+                } catch (error) {
+                    console.warn("Login via Firebase falhou ou indisponível. A tentar base de dados local...", error);
+                    
+                    const utilizadorLocal = localDB.users[email];
+                    if (utilizadorLocal && utilizadorLocal.password === password) {
+                        authFallbackMode = true;
+                        currentProfile = utilizadorLocal;
+                        entrarSessaoSimulada();
+                    } else {
+                        mostrarNotificacao("Dados de acesso incorretos ou não registados.", "erro");
+                    }
+                }
+            }
+        });
+
+        // Simulação de sessão offline
+        function entrarSessaoSimulada() {
+            mostrarNotificacao(`Sessão iniciada localmente como ${currentProfile.nome}!`);
+            
+            const dbStatus = document.getElementById('db-status');
+            const userBar = document.getElementById('user-info-bar');
+            const authSection = document.getElementById('auth-section');
+            const clienteSection = document.getElementById('cliente-section');
+            const funcionarioSection = document.getElementById('funcionario-section');
+
+            dbStatus.innerHTML = `
+                <span class="inline-flex items-center gap-1.5 py-1 px-2.5 rounded-full text-xs font-medium bg-blue-500/10 text-blue-400 border border-blue-500/20">
+                    <span class="w-1.5 h-1.5 rounded-full bg-blue-400 animate-pulse"></span>
+                    Ambiente de Testes Ativo
+                </span>
+            `;
+
+            document.getElementById('header-user-name').innerText = currentProfile.nome;
+            document.getElementById('header-user-role').innerText = currentProfile.role === 'funcionario' ? 'Mecânico (Local)' : 'Cliente (Local)';
+            userBar.classList.remove('hidden');
+            authSection.classList.add('hidden');
+
+            if (currentProfile.role === 'funcionario') {
+                clienteSection.classList.add('hidden');
+                funcionarioSection.classList.remove('hidden');
+                inicializarDashboardFuncionario();
+            } else {
+                funcionarioSection.classList.add('hidden');
+                clienteSection.classList.remove('hidden');
+                inicializarDashboardCliente();
+            }
+        }
+
+        function obterMensagemErro(code) {
+            switch(code) {
+                case 'auth/email-already-in-use': return "O email já está registado.";
+                case 'auth/weak-password': return "A palavra-passe deve ter pelo menos 6 caracteres.";
+                default: return "Verifique os dados inseridos.";
+            }
+        }
+
+        // LOGOUT
+        document.getElementById('btn-logout').addEventListener('click', async () => {
+            try {
+                limparListenersAtivos();
+                if (!authFallbackMode) {
+                    await signOut(auth);
+                } else {
+                    authFallbackMode = false;
+                    currentProfile = null;
+                    window.location.reload();
+                }
+                mostrarNotificacao("Sessão terminada.");
+            } catch (error) {
+                mostrarNotificacao("Erro ao tentar sair.", "erro");
+            }
+        });
+
+        function limparListenersAtivos() {
+            if (unsubscribeUserPrivate) unsubscribeUserPrivate();
+            if (unsubscribeGlobalStaff) unsubscribeGlobalStaff();
+            currentProfile = null;
+        }
+
+        async function inicializarAutenticacao() {
+            try {
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                }
+            } catch (error) {
+                console.warn("Ligação do token customizado falhou:", error);
+            }
+        }
+
+        onAuthStateChanged(auth, async (user) => {
+            if (authFallbackMode) return;
+            
+            const dbStatus = document.getElementById('db-status');
+            const userBar = document.getElementById('user-info-bar');
+            const authSection = document.getElementById('auth-section');
+            const clienteSection = document.getElementById('cliente-section');
+            const funcionarioSection = document.getElementById('funcionario-section');
+
+            if (user) {
+                dbStatus.innerHTML = `
+                    <span class="inline-flex items-center gap-1.5 py-1 px-2.5 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                        Base de Dados Conectada
+                    </span>
+                `;
+
+                try {
+                    const profileRef = doc(db, 'artifacts', appId, 'users', user.uid, 'profile', 'data');
+                    const profileSnap = await getDoc(profileRef);
+
+                    if (profileSnap.exists()) {
+                        currentProfile = profileSnap.data();
+                    } else {
+                        currentProfile = {
+                            nome: "Visitante Anónimo",
+                            role: "cliente",
+                            uid: user.uid
+                        };
+                    }
+
+                    document.getElementById('header-user-name').innerText = currentProfile.nome;
+                    document.getElementById('header-user-role').innerText = currentProfile.role === 'funcionario' ? 'Mecânico / Gestor' : 'Cliente';
+                    userBar.classList.remove('hidden');
+                    authSection.classList.add('hidden');
+
+                    if (currentProfile.role === 'funcionario') {
+                        clienteSection.classList.add('hidden');
+                        funcionarioSection.classList.remove('hidden');
+                        inicializarDashboardFuncionario();
+                    } else {
+                        funcionarioSection.classList.add('hidden');
+                        clienteSection.classList.remove('hidden');
+                        inicializarDashboardCliente();
+                    }
+
+                } catch (err) {
+                    console.error("Erro ao resgatar perfil:", err);
+                    mostrarNotificacao("Erro ao sincronizar informações de perfil.", "erro");
+                }
+            } else {
+                dbStatus.innerHTML = `
+                    <span class="inline-flex items-center gap-1.5 py-1 px-2.5 rounded-full text-xs font-medium bg-amber-500/10 text-amber-500 border border-amber-500/20">
+                        Aguardando Autenticação
+                    </span>
+                `;
+                userBar.classList.add('hidden');
+                authSection.classList.remove('hidden');
+                clienteSection.classList.add('hidden');
+                funcionarioSection.classList.add('hidden');
+            }
+        });
+
+
+        // ============================================
+        // DASHBOARD DO CLIENTE: SIMULADOR & PROJETOS
+        // ============================================
+        function inicializarDashboardCliente() {
+            if (!currentProfile) return;
+
+            const myUserId = currentProfile.uid;
+
+            if (authFallbackMode) {
+                renderizarPedidosClienteLocais();
+                return;
+            }
+
+            const privateCol = collection(db, 'artifacts', appId, 'users', myUserId, 'simulations');
+            
+            unsubscribeUserPrivate = onSnapshot(privateCol, (snapshot) => {
+                const listContainer = document.getElementById('meus-pedidos-lista');
+                listContainer.innerHTML = '';
+
+                const docs = [];
+                snapshot.forEach(doc => {
+                    docs.push({ id: doc.id, ...doc.data() });
+                });
+                docs.sort((a, b) => b.timestamp - a.timestamp);
+
+                renderizarCartoesCliente(docs, listContainer);
+            }, (error) => {
+                console.error("Erro no listener privado:", error);
+                authFallbackMode = true;
+                renderizarPedidosClienteLocais();
+            });
+        }
+
+        function renderizarPedidosClienteLocais() {
+            const listContainer = document.getElementById('meus-pedidos-lista');
+            listContainer.innerHTML = '';
+            
+            const meusDocsLocais = localDB.simulations.filter(s => s.clienteUid === currentProfile.uid);
+            meusDocsLocais.sort((a, b) => b.timestamp - a.timestamp);
+            
+            renderizarCartoesCliente(meusDocsLocais, listContainer);
+        }
+
+        function renderizarCartoesCliente(docs, listContainer) {
+            if (docs.length === 0) {
+                listContainer.innerHTML = `
+                    <div class="text-center py-12 text-slate-400 text-xs space-y-2">
+                        <i data-lucide="folder-open" class="w-8 h-8 mx-auto opacity-40"></i>
+                        <p>Ainda não salvou nenhuma simulação de projeto.</p>
+                    </div>
+                `;
+                lucide.createIcons();
+                return;
+            }
+
+            docs.forEach(sim => {
+                const item = document.createElement('div');
+                item.className = 'bg-white hover:bg-slate-50 p-4 rounded-xl border border-slate-100 shadow-sm transition-all text-left space-y-2 relative group';
+                
+                let badgeColor = 'bg-amber-100 text-amber-700';
+                if (sim.status === 'Em Processamento') badgeColor = 'bg-blue-100 text-blue-700';
+                else if (sim.status === 'Orçamento Enviado') badgeColor = 'bg-emerald-100 text-emerald-700 font-bold';
+                else if (sim.status === 'Finalizado') badgeColor = 'bg-slate-100 text-slate-600';
+
+                const formattedPrice = sim.precoOrcado ? `${parseFloat(sim.precoOrcado).toFixed(2)} €` : "A calcular...";
+                
+                item.innerHTML = `
+                    <div class="flex justify-between items-start gap-1">
+                        <div>
+                            <span class="text-[9px] font-mono text-slate-400">#${sim.reportId}</span>
+                            <h4 class="font-bold text-sm text-slate-800 leading-tight">${sim.marca} ${sim.modelo}</h4>
+                            <span class="text-[10px] text-slate-400">Objetivo: ${sim.objetivo} (${sim.ano})</span>
+                        </div>
+                        <span class="text-[9px] px-2 py-0.5 rounded font-semibold uppercase ${badgeColor} shrink-0">
+                            ${sim.status || 'Pendente'}
+                        </span>
+                    </div>
+                    
+                    <div class="mt-2 pt-2 border-t border-dashed border-slate-100 flex justify-between items-center text-xs">
+                        <span class="text-slate-500">Preço do Kit:</span>
+                        <strong class="text-slate-800 font-bold">${formattedPrice}</strong>
+                    </div>
+
+                    ${sim.notasMecanico ? `
+                    <div class="bg-blue-50/50 p-2 rounded text-[10px] text-slate-600 border border-blue-100/50">
+                        <strong>Nota da Oficina:</strong> ${sim.notasMecanico}
+                    </div>
+                    ` : ''}
+
+                    <button class="absolute top-2 right-2 opacity-0 group-hover:opacity-100 text-slate-300 hover:text-rose-500 transition-all p-1" title="Eliminar este projeto">
+                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                    </button>
+                `;
+
+                item.querySelector('button').addEventListener('click', async (e) => {
+                    e.stopPropagation();
+                    
+                    if (authFallbackMode) {
+                        localDB.simulations = localDB.simulations.filter(s => s.id !== sim.id);
+                        guardarLocalDB();
+                        renderizarPedidosClienteLocais();
+                        mostrarNotificacao("Projeto eliminado com sucesso localmente!");
+                        return;
+                    }
+
+                    try {
+                        const privateDocRef = doc(db, 'artifacts', appId, 'users', currentProfile.uid, 'simulations', sim.id);
+                        await deleteDoc(privateDocRef);
+
+                        if (sim.globalDocId) {
+                            const globalDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'all_simulations', sim.globalDocId);
+                            await deleteDoc(globalDocRef);
+                        }
+                        mostrarNotificacao("Projeto eliminado com sucesso!");
+                    } catch (err) {
+                        console.error("Erro ao deletar:", err);
+                    }
+                });
+
+                item.addEventListener('click', () => {
+                    exibirResultadoSimulacao(sim);
+                });
+
+                listContainer.appendChild(item);
+            });
+
+            lucide.createIcons();
+        }
+
+        // Submeter Simulador de Peças
+        document.getElementById('simuladorForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!currentProfile) return;
+
+            const marca = document.getElementById('marca').value.trim();
+            const modelo = document.getElementById('modelo').value.trim();
+            const ano = parseInt(document.getElementById('ano').value);
+            const objetivo = document.getElementById('objetivo').value;
+
+            document.getElementById('sim-resultado').classList.add('hidden');
+            const loading = document.getElementById('sim-loading');
+            loading.classList.remove('hidden');
+
+            setTimeout(async () => {
+                const reportId = `AM-${Math.floor(10000 + Math.random() * 90000)}`;
+                const timestamp = Date.now();
+
+                const novaSimulacao = {
+                    id: 'sim_' + Math.random().toString(36).substr(2, 9),
+                    reportId,
+                    marca,
+                    modelo,
+                    ano,
+                    objetivo,
+                    timestamp,
+                    clienteUid: currentProfile.uid,
+                    clienteNome: currentProfile.nome,
+                    status: 'Pendente',
+                    precoOrcado: null,
+                    notasMecanico: ""
+                };
+
+                if (authFallbackMode) {
+                    localDB.simulations.push(novaSimulacao);
+                    guardarLocalDB();
+                    renderizarPedidosClienteLocais();
+                    loading.classList.add('hidden');
+                    exibirResultadoSimulacao(novaSimulacao);
+                    mostrarNotificacao("Simulação guardada na base de dados de testes!");
+                    return;
+                }
+
+                try {
+                    const globalCol = collection(db, 'artifacts', appId, 'public', 'data', 'all_simulations');
+                    const globalDocRef = await addDoc(globalCol, novaSimulacao);
+
+                    const privateCol = collection(db, 'artifacts', appId, 'users', currentProfile.uid, 'simulations');
+                    await addDoc(privateCol, {
+                        ...novaSimulacao,
+                        globalDocId: globalDocRef.id
+                    });
+
+                    loading.classList.add('hidden');
+                    exibirResultadoSimulacao({ reportId, marca, modelo, ano, objetivo });
+                    mostrarNotificacao("Simulação criada e enviada aos nossos mecânicos!");
+                } catch (err) {
+                    console.warn("Falha ao sincronizar com Firestore. Convertendo para offline...", err);
+                    authFallbackMode = true;
+                    localDB.simulations.push(novaSimulacao);
+                    guardarLocalDB();
+                    renderizarPedidosClienteLocais();
+                    loading.classList.add('hidden');
+                    exibirResultadoSimulacao(novaSimulacao);
+                    mostrarNotificacao("Simulação guardada localmente.");
+                }
+            }, 1200);
+        });
+
+        function exibirResultadoSimulacao(dados) {
+            const resVeiculo = document.getElementById('res-veiculo');
+            const resObjetivo = document.getElementById('res-objetivo');
+            const resReportId = document.getElementById('res-report-id');
+            const resList = document.getElementById('res-pecas-list');
+            const btnWhatsapp = document.getElementById('res-whatsapp-btn');
+
+            resVeiculo.innerText = `${dados.marca} ${dados.modelo} (${dados.ano})`;
+            resObjetivo.innerText = dados.objetivo;
+            resReportId.innerText = `#${dados.reportId}`;
+
+            resList.innerHTML = '';
+            const pecas = pecasPorObjetivo[dados.objetivo] || pecasPorObjetivo["Economia"];
+
+            pecas.forEach(peca => {
+                const div = document.createElement('div');
+                div.className = 'bg-white p-3.5 rounded-xl border border-slate-200/85 flex items-start gap-2.5';
+                div.innerHTML = `
+                    <div class="bg-blue-100 text-blue-700 p-1.5 rounded-lg mt-0.5">
+                        <i data-lucide="check" class="w-3.5 h-3.5"></i>
+                    </div>
+                    <div>
+                        <h6 class="font-bold text-xs text-slate-800">${peca.nome}</h6>
+                        <p class="text-[10px] text-slate-500 mt-0.5">${peca.desc}</p>
+                    </div>
+                `;
+                resList.appendChild(div);
+            });
+
+            const numeroTelefone = "5531989773046";
+            const msg = `Olá! Fiz uma simulação no AutoMatch para o meu ${dados.marca} ${dados.modelo} (${dados.ano}) com foco em ${dados.objetivo}.\n\nID do Pedido: #${dados.reportId}. Gostaria de fechar o orçamento!`;
+            btnWhatsapp.href = `https://wa.me/${numeroTelefone}?text=${encodeURIComponent(msg)}`;
+
+            document.getElementById('sim-resultado').classList.remove('hidden');
+            lucide.createIcons();
+            document.getElementById('sim-resultado').scrollIntoView({ behavior: 'smooth' });
+        }
+
+
+        // ============================================
+        // DASHBOARD DO FUNCIONÁRIO: GESTÃO & ORÇAMENTOS
+        // ============================================
+        function inicializarDashboardFuncionario() {
+            if (authFallbackMode) {
+                renderizarPedidosFuncionarioLocais();
+                return;
+            }
+
+            const globalCol = collection(db, 'artifacts', appId, 'public', 'data', 'all_simulations');
+            
+            unsubscribeGlobalStaff = onSnapshot(globalCol, (snapshot) => {
+                const pedidos = [];
+                snapshot.forEach(doc => {
+                    pedidos.push({ id: doc.id, ...doc.data() });
+                });
+                pedidos.sort((a, b) => b.timestamp - a.timestamp);
+
+                renderizarListaPedidosFuncionario(pedidos);
+            }, (error) => {
+                console.error("Erro ao carregar lista de pedidos global:", error);
+                authFallbackMode = true;
+                renderizarPedidosFuncionarioLocais();
+            });
+        }
+
+        function renderizarPedidosFuncionarioLocais() {
+            const pedidosLocais = [...localDB.simulations];
+            pedidosLocais.sort((a, b) => b.timestamp - a.timestamp);
+            renderizarListaPedidosFuncionario(pedidosLocais);
+        }
+
+        function renderizarListaPedidosFuncionario(pedidos) {
+            const listaPedidos = document.getElementById('lista-geral-pedidos');
+            const totalPedidosCount = document.getElementById('total-pedidos-count');
+            
+            listaPedidos.innerHTML = '';
+            totalPedidosCount.innerText = `${pedidos.length} Pedidos`;
+
+            if (pedidos.length === 0) {
+                listaPedidos.innerHTML = `
+                    <div class="text-center py-16 text-slate-400">
+                        <i data-lucide="inbox" class="w-10 h-10 mx-auto text-slate-300 mb-2"></i>
+                        <h4 class="font-semibold text-slate-700">Nenhum Pedido na Fila</h4>
+                        <p class="text-xs text-slate-400">Aguardando que novos clientes façam simulações no portal.</p>
+                    </div>
+                `;
+                lucide.createIcons();
+                return;
+            }
+
+            pedidos.forEach(pedido => {
+                const card = document.createElement('div');
+                
+                let statusBadgeClass = "bg-amber-100 text-amber-800";
+                if (pedido.status === 'Em Processamento') statusBadgeClass = "bg-blue-100 text-blue-800";
+                else if (pedido.status === 'Orçamento Enviado') statusBadgeClass = "bg-emerald-100 text-emerald-800";
+                else if (pedido.status === 'Finalizado') statusBadgeClass = "bg-slate-100 text-slate-600";
+
+                const isSelected = selectedSimulationId === pedido.id;
+                card.className = `p-4 rounded-xl border text-left cursor-pointer transition-all flex items-center justify-between gap-4 ${isSelected ? 'border-blue-600 bg-blue-50/40 shadow-sm' : 'border-slate-200 hover:border-slate-300 bg-white'}`;
+                
+                card.innerHTML = `
+                    <div class="space-y-1.5 overflow-hidden">
+                        <div class="flex items-center gap-2">
+                            <span class="bg-slate-100 text-slate-700 font-mono text-[9px] px-1.5 py-0.5 rounded font-bold uppercase">#${pedido.reportId}</span>
+                            <span class="text-[10px] font-bold px-2 py-0.5 rounded uppercase ${statusBadgeClass}">${pedido.status || 'Pendente'}</span>
+                        </div>
+                        <h4 class="font-bold text-slate-800 text-sm truncate">${pedido.marca} ${pedido.modelo} (${pedido.ano})</h4>
+                        <div class="flex items-center gap-2 text-[10px] text-slate-400">
+                            <span>Cliente: <strong class="text-slate-600 font-medium">${pedido.clienteNome || 'Anónimo'}</strong></span>
+                            <span>•</span>
+                            <span>${new Date(pedido.timestamp).toLocaleDateString('pt-PT')}</span>
+                        </div>
+                    </div>
+
+                    <div class="text-right shrink-0">
+                        <span class="text-[10px] text-slate-400 block uppercase font-bold">Preço</span>
+                        <span class="font-bold text-xs text-slate-800">${pedido.precoOrcado ? `${parseFloat(pedido.precoOrcado).toFixed(2)} €` : 'A definir'}</span>
+                    </div>
+                `;
+
+                card.addEventListener('click', () => {
+                    selectedSimulationId = pedido.id;
+                    carregarPedidoParaEdicao(pedido);
+                    renderizarListaPedidosFuncionario(pedidos);
+                });
+
+                listaPedidos.appendChild(card);
+            });
+
+            if (selectedSimulationId) {
+                const pedidoAtualizado = pedidos.find(p => p.id === selectedSimulationId);
+                if (pedidoAtualizado) carregarPedidoParaEdicao(pedidoAtualizado);
+            }
+
+            lucide.createIcons();
+        }
+
+        function carregarPedidoParaEdicao(pedido) {
+            document.getElementById('edicao-placeholder').classList.add('hidden');
+            document.getElementById('edicao-conteudo').classList.remove('hidden');
+
+            document.getElementById('edit-report-id').innerText = `#${pedido.reportId}`;
+            document.getElementById('edit-veiculo').innerText = `${pedido.marca} ${pedido.modelo} (${pedido.ano})`;
+            document.getElementById('edit-cliente-uid').innerText = pedido.clienteUid;
+
+            document.getElementById('edit-status').value = pedido.status || "Pendente";
+            document.getElementById('edit-preco').value = pedido.precoOrcado || "";
+            document.getElementById('edit-notas').value = pedido.notasMecanico || "";
+        }
+
+        // Salvar alterações de orçamentos e notas feitas pelo Funcionário
+        document.getElementById('form-gestao-pedido').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!selectedSimulationId) return;
+
+            const novoStatus = document.getElementById('edit-status').value;
+            const novoPreco = document.getElementById('edit-preco').value ? parseFloat(document.getElementById('edit-preco').value) : null;
+            const novasNotas = document.getElementById('edit-notas').value.trim();
+
+            if (authFallbackMode) {
+                const index = localDB.simulations.findIndex(s => s.id === selectedSimulationId);
+                if (index !== -1) {
+                    localDB.simulations[index].status = novoStatus;
+                    localDB.simulations[index].precoOrcado = novoPreco;
+                    localDB.simulations[index].notasMecanico = novasNotas;
+                    
+                    guardarLocalDB();
+                    renderizarPedidosFuncionarioLocais();
+                    mostrarNotificacao("Atualização salva na base de dados de testes!");
+                }
+                return;
+            }
+
+            try {
+                const globalDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'all_simulations', selectedSimulationId);
+                const docSnap = await getDoc(globalDocRef);
+                
+                if (docSnap.exists()) {
+                    const pedidoData = docSnap.data();
+                    
+                    await updateDoc(globalDocRef, {
+                        status: novoStatus,
+                        precoOrcado: novoPreco,
+                        notasMecanico: novasNotas
+                    });
+
+                    if (pedidoData.clienteUid) {
+                        const clientPrivateCol = collection(db, 'artifacts', appId, 'users', pedidoData.clienteUid, 'simulations');
+                        const privateDocId = pedidoData.globalDocId;
+
+                        if (privateDocId) {
+                            const privateDocRef = doc(db, 'artifacts', appId, 'users', pedidoData.clienteUid, 'simulations', privateDocId);
+                            const privateSnap = await getDoc(privateDocRef);
+                            
+                            if (privateSnap.exists()) {
+                                await updateDoc(privateDocRef, {
+                                    status: novoStatus,
+                                    precoOrcado: novoPreco,
+                                    notasMecanico: novasNotas
+                                });
+                            }
+                        } else {
+                            onSnapshot(clientPrivateCol, async (snapshot) => {
+                                snapshot.forEach(async (d) => {
+                                    if (d.data().reportId === pedidoData.reportId) {
+                                        await updateDoc(doc(db, 'artifacts', appId, 'users', pedidoData.clienteUid, 'simulations', d.id), {
+                                            status: novoStatus,
+                                            precoOrcado: novoPreco,
+                                            notasMecanico: novasNotas
+                                        });
+                                    }
+                                });
+                            }, { once: true });
+                        }
+                    }
+
+                    mostrarNotificacao("Atualizações salvas na nuvem com sucesso!");
+                }
+            } catch (err) {
+                console.error("Erro ao salvar alterações no pedido:", err);
+                mostrarNotificacao("Erro ao tentar salvar atualizações.", "erro");
+            }
+        });
+
+        // Inicializar aplicação ao carregar a página
+        window.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
+            inicializarAutenticacao();
+        });
+    </script>
+</body>
+</html>
